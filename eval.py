@@ -149,25 +149,25 @@ def evaluate_single_image(params):
     gen_mime = get_mime_type(img_path)
 
     # 2. Read Reference Image
-    ref_b64 = None
-    ref_mime = None
-    
     wk_data = meta_entry.get("World_Knowledge", {})
-    ref_img_rel_path = ""
-    
+    ref_paths = []
     if isinstance(wk_data, dict):
         img_field = wk_data.get("image", "")
-        if isinstance(img_field, list) and len(img_field) > 0:
-            ref_img_rel_path = img_field[0]
-        elif isinstance(img_field, str):
-            ref_img_rel_path = img_field
+        ref_paths = img_field if isinstance(img_field, list) else [img_field]
+        if len(ref_paths) == 1 and isinstance(ref_paths[0], str) and ", " in ref_paths[0]:
+            if not os.path.isfile(os.path.join(REFERENCE_IMAGE_ROOT, ref_paths[0])):
+                ref_paths = ref_paths[0].split(", ")
     elif isinstance(wk_data, str) and (wk_data.endswith('.jpg') or wk_data.endswith('.png')):
-         ref_img_rel_path = wk_data
-    
-    if ref_img_rel_path:
-        full_ref_path = os.path.join(REFERENCE_IMAGE_ROOT, ref_img_rel_path)
+        ref_paths = [wk_data]
+
+    ref_images = []
+    for ref_path in ref_paths:
+        if not isinstance(ref_path, str) or not ref_path:
+            continue
+        full_ref_path = os.path.join(REFERENCE_IMAGE_ROOT, ref_path)
         ref_b64 = encode_image(full_ref_path)
-        ref_mime = get_mime_type(full_ref_path)
+        if ref_b64:
+            ref_images.append((ref_b64, get_mime_type(full_ref_path)))
 
     # 3. Construct Prompt
     user_content = []
@@ -183,12 +183,13 @@ def evaluate_single_image(params):
         "image_url": {"url": f"data:{gen_mime};base64,{gen_b64}"}
     })
     
-    if ref_b64:
+    if ref_images:
         user_content.append({"type": "text", "text": "--- Reference Image (Ground Truth) ---"})
-        user_content.append({
-            "type": "image_url",
-            "image_url": {"url": f"data:{ref_mime};base64,{ref_b64}"}
-        })
+        for ref_b64, ref_mime in ref_images:
+            user_content.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{ref_mime};base64,{ref_b64}"}
+            })
     
     # 4. Call API
     try:

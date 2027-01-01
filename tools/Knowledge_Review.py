@@ -39,7 +39,7 @@ setup_stdio_encoding()
 config = load_config("./config.yaml")
 setup_proxy_from_config(config)
 
-SYSTEM_PROMPT = load_prompt("knowledge_reasoning")
+SYSTEM_PROMPT = load_prompt("knowledge_review")
 
 mcp = FastMCP("Knowledge Review")
 
